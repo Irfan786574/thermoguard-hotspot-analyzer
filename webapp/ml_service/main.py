@@ -8,7 +8,6 @@ from typing import Any
 
 import numpy as np
 import pandas as pd
-import torch
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from sklearn.metrics import confusion_matrix, roc_curve
@@ -103,7 +102,8 @@ def health() -> dict[str, Any]:
         "status": "ok" if bundle.loaded else "loading",
         "models_loaded": bundle.loaded,
         "exiftool": bool(bundle.exiftool_path),
-        "torch_version": torch.__version__,
+        "engine": bundle.engine,
+        "torch_version": bundle.engine,
     }
 
 

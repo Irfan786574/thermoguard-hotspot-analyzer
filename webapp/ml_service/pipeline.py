@@ -19,7 +19,6 @@ except Exception:
 import flyr
 import joblib
 import numpy as np
-import torch
 from PIL import Image, ImageOps
 from sklearn.exceptions import InconsistentVersionWarning
 
@@ -33,12 +32,46 @@ if str(SCRIPTS_DIR) not in sys.path:
 import detect as D  # noqa: E402
 import extract_temps_v2 as E  # noqa: E402
 import predict as P  # noqa: E402
-import train_cnn as C  # noqa: E402
 
 RF_MODEL_PATH = ROOT / "results" / "model" / "rf_model.joblib"
 CNN_MODEL_PATH = ROOT / "results" / "cnn" / "resnet18_hotspot.pt"
+CNN_ONNX_PATH = ROOT / "results" / "cnn" / "resnet18_hotspot.onnx"
+
+MIN_VALID_CROP = -10.0
+CROP_MARGIN = 12
+IMAGENET_MEAN = np.array([0.485, 0.456, 0.406], dtype=np.float32)
+IMAGENET_STD = np.array([0.229, 0.224, 0.225], dtype=np.float32)
 
 JPEG_EXTS = {".jpg", ".jpeg", ".jpe"}
+
+
+def make_crop(t: np.ndarray, r: dict[str, Any], size: int = 112) -> np.ndarray:
+    """Same view as train_cnn.py: inferno colours, whole-image scale, white box, padded to square."""
+    H, W = t.shape
+    x0, y0 = max(r["x"] - CROP_MARGIN, 0), max(r["y"] - CROP_MARGIN, 0)
+    x1, y1 = min(r["x"] + r["w"] + CROP_MARGIN, W), min(r["y"] + r["h"] + CROP_MARGIN, H)
+    v = t[t > MIN_VALID_CROP]
+    lo = float(np.percentile(v, 1)) if v.size else float(t.min())
+    hi = float(t.max())
+    g = np.clip((t[y0:y1, x0:x1] - lo) / max(hi - lo, 1e-6), 0, 1)
+    im = cv2.applyColorMap((g * 255).astype(np.uint8), cv2.COLORMAP_INFERNO)
+    cv2.rectangle(im, (r["x"] - x0, r["y"] - y0), (r["x"] - x0 + r["w"] - 1, r["y"] - y0 + r["h"] - 1), (255, 255, 255), 1)
+    s = max(im.shape[:2])
+    canvas = np.zeros((s, s, 3), np.uint8)
+    canvas[:im.shape[0], :im.shape[1]] = im
+    canvas = cv2.resize(canvas, (size, size), interpolation=cv2.INTER_NEAREST)
+    return cv2.cvtColor(canvas, cv2.COLOR_BGR2RGB)
+
+
+def _predict_cnn_onnx(session: Any, crops_rgb: np.ndarray) -> list[float]:
+    x = crops_rgb.astype(np.float32) / 255.0
+    x = (x - IMAGENET_MEAN) / IMAGENET_STD
+    x = np.ascontiguousarray(np.transpose(x, (0, 3, 1, 2)), dtype=np.float32)
+    logits = session.run(None, {"input": x})[0]
+    logits = logits - np.max(logits, axis=1, keepdims=True)
+    exp = np.exp(logits)
+    probs = exp / np.sum(exp, axis=1, keepdims=True)
+    return probs[:, 1].astype(float).tolist()
 
 
 def _encode_png_b64(rgb_or_bgr: np.ndarray, is_bgr: bool = False) -> str:
@@ -81,7 +114,9 @@ def _detect_exiftool() -> str | None:
 class ModelBundle:
     def __init__(self) -> None:
         self.rf_bundle: dict[str, Any] | None = None
-        self.resnet: torch.nn.Module | None = None
+        self.resnet: Any = None
+        self.ort_session: Any = None
+        self.engine: str = "unloaded"
         self.exiftool_path: str | None = None
         self.loaded = False
 
@@ -91,11 +126,33 @@ class ModelBundle:
             warnings.filterwarnings("ignore", category=InconsistentVersionWarning)
             self.rf_bundle = joblib.load(RF_MODEL_PATH)
 
+        if CNN_ONNX_PATH.is_file():
+            try:
+                import onnxruntime as ort
+
+                opts = ort.SessionOptions()
+                opts.intra_op_num_threads = 1
+                opts.inter_op_num_threads = 1
+                self.ort_session = ort.InferenceSession(
+                    str(CNN_ONNX_PATH),
+                    sess_options=opts,
+                    providers=["CPUExecutionProvider"],
+                )
+                self.engine = f"onnxruntime {ort.__version__}"
+                self.loaded = True
+                return
+            except Exception:
+                self.ort_session = None
+
+        import torch
+        import train_cnn as C
+
         model = C.new_model(pretrained=False)
         state = torch.load(CNN_MODEL_PATH, map_location="cpu", weights_only=True)
         model.load_state_dict(state)
         model.eval()
         self.resnet = model
+        self.engine = f"torch {torch.__version__}"
         self.loaded = True
 
 
@@ -258,7 +315,7 @@ def analyze_image(
     tmax: float | None = None,
     palette: str = "auto",
 ) -> dict[str, Any]:
-    if not bundle.loaded or bundle.rf_bundle is None or bundle.resnet is None:
+    if not bundle.loaded or bundle.rf_bundle is None or (bundle.ort_session is None and bundle.resnet is None):
         raise RuntimeError("Models are not loaded")
 
     t_start = time.perf_counter()
@@ -283,8 +340,14 @@ def analyze_image(
     # CNN crops MUST come from raw array (matches train_cnn.py which loads raw cache)
     hotspots_raw = [h for _, h in out]
     if hotspots_raw:
-        crops = [C.make_crop(raw, h, 112) for h in hotspots_raw]
-        cnn_probs = C.predict(bundle.resnet, np.stack(crops), "cpu").tolist()
+        crops = [make_crop(raw, h, 112) for h in hotspots_raw]
+        crops_arr = np.stack(crops)
+        if bundle.ort_session is not None:
+            cnn_probs = _predict_cnn_onnx(bundle.ort_session, crops_arr)
+        else:
+            import train_cnn as C
+
+            cnn_probs = C.predict(bundle.resnet, crops_arr, "cpu").tolist()
     else:
         crops = []
         cnn_probs = []

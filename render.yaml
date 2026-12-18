@@ -1,37 +1,19 @@
 services:
   - type: web
-    name: thermoguard-ml
+    name: thermoguard-backend
     runtime: docker
-    dockerfilePath: ./Dockerfile.ml
+    dockerfilePath: ./Dockerfile
     dockerContext: .
-    plan: starter
-    healthCheckPath: /health
-    envVars:
-      - key: PROJECT_ROOT
-        value: /app
-
-  - type: web
-    name: thermoguard-api
-    runtime: docker
-    dockerfilePath: ./webapp/server/Dockerfile
-    dockerContext: ./webapp/server
-    plan: starter
+    plan: free
     healthCheckPath: /api/health
     envVars:
       - key: JWT_SECRET
         generateValue: true
       - key: ML_URL
-        fromService:
-          type: web
-          name: thermoguard-ml
-          property: hostport
+        value: http://127.0.0.1:8000
       - key: CLIENT_ORIGIN
-        value: https://your-app.vercel.app
+        value: https://irfan-thermoguard-hotspot-analyzer.vercel.app
       - key: ALLOW_VERCEL_PREVIEWS
         value: "true"
       - key: DB_PATH
-        value: /app/data/app.db
-    disk:
-      name: api-data
-      mountPath: /app/data
-      sizeGB: 1
+        value: /app/webapp/server/data/app.db
