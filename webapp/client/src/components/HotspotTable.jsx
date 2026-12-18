@@ -61,7 +61,7 @@ export default function HotspotTable({
 
       <div className="overflow-x-auto">
         <table className="w-full text-left text-xs">
-          <thead className="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+          <thead className="bg-slate-50 text-[0.6875rem] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
             <tr>
               <th className="px-4 py-2.5">ID</th>
               <th className="px-4 py-2.5">Tmax</th>
@@ -137,7 +137,7 @@ export default function HotspotTable({
                     >
                       {(h.rf_prob * 100).toFixed(1)}%
                     </span>
-                    <span className="ml-1.5 text-[11px] uppercase text-slate-400">
+                    <span className="ml-1.5 text-[0.6875rem] uppercase text-slate-400">
                       {h.rf_label}
                     </span>
                   </td>
@@ -151,7 +151,7 @@ export default function HotspotTable({
                     >
                       {(h.cnn_prob * 100).toFixed(1)}%
                     </span>
-                    <span className="ml-1.5 text-[11px] uppercase text-slate-400">
+                    <span className="ml-1.5 text-[0.6875rem] uppercase text-slate-400">
                       {h.cnn_label}
                     </span>
                   </td>

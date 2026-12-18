@@ -61,7 +61,7 @@ export default function HotspotDetail({ hotspot }) {
             key={label}
             className="rounded-xl border border-slate-100 bg-slate-50/70 px-3 py-2 dark:border-slate-800 dark:bg-slate-800/40"
           >
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">{label}</p>
+            <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">{label}</p>
             <p className="mt-0.5 text-xs font-semibold tabular-nums text-slate-800 dark:text-slate-100">
               {val}
             </p>

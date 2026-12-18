@@ -15,7 +15,7 @@ export default function VerdictCard({ title, subtitle, status, maxProb, nFault, 
       <div className="flex items-start justify-between gap-4">
         <div>
           <span
-            className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider ${
+            className={`inline-flex items-center gap-1.5 rounded-lg px-2 py-0.5 text-[0.6875rem] font-semibold uppercase tracking-wider ${
               accent === "indigo"
                 ? "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/70 dark:text-indigo-300"
                 : "bg-orange-100 text-orange-700 dark:bg-orange-950/70 dark:text-orange-300"

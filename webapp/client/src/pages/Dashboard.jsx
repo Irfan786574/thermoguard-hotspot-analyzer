@@ -44,7 +44,7 @@ function ConfusionMatrixGrid({ title, data }) {
   return (
     <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
       <p className="mb-2.5 text-xs font-bold text-slate-800 dark:text-slate-100">{title}</p>
-      <div className="grid grid-cols-3 gap-1.5 text-center text-[11px]">
+      <div className="grid grid-cols-3 gap-1.5 text-center text-[0.6875rem]">
         <div />
         <div className="font-semibold text-slate-500 dark:text-slate-400">Pred OK</div>
         <div className="font-semibold text-slate-500 dark:text-slate-400">Pred Fault</div>
@@ -206,7 +206,7 @@ export default function Dashboard() {
       </div>
 
       {/* Top KPI Cards */}
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <div className="grid gap-4 sm:grid-cols-2 2xl:grid-cols-4">
         <MetricCard
           label="Random Forest AUC / F1"
           value={rfRow ? `${(rfRow.auc * 100).toFixed(1)}%` : "—"}
@@ -258,16 +258,16 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={groupedChartData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
-                <XAxis dataKey="metric" tick={{ fontSize: 11 }} />
-                <YAxis domain={[0, 100]} tick={{ fontSize: 11 }} />
+                <XAxis dataKey="metric" tick={{ fontSize: "0.7rem" }} />
+                <YAxis domain={[0, 100]} tick={{ fontSize: "0.7rem" }} />
                 <Tooltip
                   contentStyle={{
-                    borderRadius: "12px",
+                    borderRadius: "0.75rem",
                     border: "1px solid rgba(148,163,184,0.3)",
-                    fontSize: "12px",
+                    fontSize: "0.75rem",
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Legend wrapperStyle={{ fontSize: "0.75rem" }} />
                 <Bar dataKey="Rule" fill="#94a3b8" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="RandomForest" fill="#f97316" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="ResNet18" fill="#6366f1" radius={[4, 4, 0, 0]} />
@@ -287,16 +287,16 @@ export default function Dashboard() {
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={rocData}>
                 <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
-                <XAxis dataKey="fpr" tick={{ fontSize: 11 }} label={{ value: "FPR", position: "insideBottom", offset: -2, fontSize: 11 }} />
-                <YAxis domain={[0, 1]} tick={{ fontSize: 11 }} label={{ value: "TPR", angle: -90, position: "insideLeft", fontSize: 11 }} />
+                <XAxis dataKey="fpr" tick={{ fontSize: "0.7rem" }} label={{ value: "FPR", position: "insideBottom", offset: -2, fontSize: "0.7rem" }} />
+                <YAxis domain={[0, 1]} tick={{ fontSize: "0.7rem" }} label={{ value: "TPR", angle: -90, position: "insideLeft", fontSize: "0.7rem" }} />
                 <Tooltip
                   contentStyle={{
-                    borderRadius: "12px",
+                    borderRadius: "0.75rem",
                     border: "1px solid rgba(148,163,184,0.3)",
-                    fontSize: "12px",
+                    fontSize: "0.75rem",
                   }}
                 />
-                <Legend wrapperStyle={{ fontSize: "12px" }} />
+                <Legend wrapperStyle={{ fontSize: "0.75rem" }} />
                 <Line type="monotone" dataKey="RandomForest" stroke="#f97316" strokeWidth={2.5} dot={false} />
                 <Line type="monotone" dataKey="ResNet18" stroke="#6366f1" strokeWidth={2.5} dot={false} />
                 <Line type="linear" dataKey="Baseline" stroke="#94a3b8" strokeDasharray="5 5" dot={false} />
@@ -336,8 +336,8 @@ export default function Dashboard() {
                   data={metrics?.table4 || []}
                   dataKey="count"
                   nameKey="severity"
-                  innerRadius={45}
-                  outerRadius={78}
+                  innerRadius="45%"
+                  outerRadius="78%"
                   paddingAngle={2}
                 >
                   {(metrics?.table4 || []).map((entry) => (
@@ -347,8 +347,8 @@ export default function Dashboard() {
                     />
                   ))}
                 </Pie>
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: "11px" }} />
+                <Tooltip contentStyle={{ borderRadius: "0.75rem", fontSize: "0.75rem" }} />
+                <Legend wrapperStyle={{ fontSize: "0.7rem" }} />
               </PieChart>
             </ResponsiveContainer>
           </div>
@@ -368,7 +368,7 @@ export default function Dashboard() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left text-xs">
-              <thead className="bg-slate-50 text-[11px] font-semibold uppercase text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
+              <thead className="bg-slate-50 text-[0.6875rem] font-semibold uppercase text-slate-500 dark:bg-slate-800/60 dark:text-slate-400">
                 <tr>
                   <th className="px-4 py-2.5">Class</th>
                   <th className="px-4 py-2.5">Hotspots</th>
@@ -443,7 +443,7 @@ export default function Dashboard() {
                     <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
                       {item.filename}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                    <p className="mt-0.5 text-[0.6875rem] text-slate-500 dark:text-slate-400">
                       {item.n_hotspots} hotspot(s) · max ΔT {Number(item.max_dt || 0).toFixed(1)}°C ·{" "}
                       <span className="uppercase">{item.mode}</span>
                     </p>
@@ -451,7 +451,7 @@ export default function Dashboard() {
 
                   <div className="flex items-center gap-2">
                     <div className="flex flex-col items-end gap-1">
-                      <div className="flex items-center gap-1.5 text-[11px]">
+                      <div className="flex items-center gap-1.5 text-[0.6875rem]">
                         <span className="text-slate-400">RF</span>
                         <SeverityBadge level={item.rf_status} />
                         <span className="text-slate-400">CNN</span>

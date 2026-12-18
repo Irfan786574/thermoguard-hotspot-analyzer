@@ -39,7 +39,7 @@ export default function AppLayout() {
             <p className="text-sm font-bold tracking-tight text-slate-900 dark:text-white">
               ThermoGuard
             </p>
-            <p className="text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
               Substation Fault AI
             </p>
           </div>
@@ -75,7 +75,7 @@ export default function AppLayout() {
             <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
               {user?.name}
             </p>
-            <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+            <p className="truncate text-[0.6875rem] text-slate-500 dark:text-slate-400">
               {user?.email}
             </p>
           </div>

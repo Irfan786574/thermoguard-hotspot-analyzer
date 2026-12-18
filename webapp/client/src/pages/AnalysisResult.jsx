@@ -96,7 +96,7 @@ export default function AnalysisResult() {
               {analysis.filename}
             </h1>
             <span
-              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold uppercase ${
+              className={`rounded-full px-2.5 py-0.5 text-[0.6875rem] font-semibold uppercase ${
                 result.mode === "radiometric"
                   ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/70 dark:text-emerald-300"
                   : "bg-amber-100 text-amber-700 dark:bg-amber-950/70 dark:text-amber-300"

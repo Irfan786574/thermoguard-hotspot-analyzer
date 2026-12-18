@@ -81,7 +81,7 @@ export default function Landing() {
           <div className="mt-8 flex flex-wrap items-center justify-center gap-3">
             <Link
               to={user ? "/analyze" : "/signup"}
-              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-red-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:translate-y-[-1px]"
+              className="inline-flex items-center gap-2 rounded-2xl bg-gradient-to-r from-orange-500 to-red-600 px-6 py-3.5 text-sm font-semibold text-white shadow-lg shadow-orange-500/25 transition hover:-translate-y-0.5"
             >
               {user ? "Analyze a Thermal Image" : "Create Free Account"}
               <ArrowRight className="h-4 w-4" />

@@ -52,8 +52,8 @@ export default function ThermalViewer({
     });
   };
 
-  const baseW = (temps?.width || 160) * 3;
-  const zoomWidthPx = zoom === "1x" ? baseW : zoom === "2x" ? baseW * 1.65 : null;
+  const baseRem = ((temps?.width || 160) * 3) / 16;
+  const zoomWidthRem = zoom === "1x" ? baseRem : zoom === "2x" ? baseRem * 1.65 : null;
 
   return (
     <div className="rounded-2xl border border-slate-200 bg-white shadow-xs dark:border-slate-800 dark:bg-slate-900">
@@ -171,7 +171,7 @@ export default function ThermalViewer({
               className={`relative select-none overflow-hidden rounded-xl shadow-lg ${
                 zoom === "fit" ? "w-full max-w-2xl" : "shrink-0"
               }`}
-              style={zoomWidthPx ? { width: `${zoomWidthPx}px` } : undefined}
+              style={zoomWidthRem ? { width: `${zoomWidthRem}rem` } : undefined}
               onMouseMove={handleMouseMove}
               onMouseLeave={() => {
                 setCursor(null);
@@ -268,7 +268,7 @@ export default function ThermalViewer({
                     style={{ top: `${cursor.pctY}%` }}
                   />
                   <div
-                    className="pointer-events-none absolute z-10 -translate-y-full rounded-lg border border-slate-700 bg-slate-900/95 px-2.5 py-1 text-[11px] font-medium text-white shadow-lg backdrop-blur-xs"
+                    className="pointer-events-none absolute z-10 -translate-y-full rounded-lg border border-slate-700 bg-slate-900/95 px-2.5 py-1 text-[0.6875rem] font-medium text-white shadow-lg backdrop-blur-xs"
                     style={{
                       left: `${Math.min(82, Math.max(4, cursor.pctX))}%`,
                       top: `${Math.max(14, cursor.pctY - 2)}%`,
@@ -291,7 +291,7 @@ export default function ThermalViewer({
             <img
               src={tab === "optical" ? images.optical_png : images.original_preview}
               alt={tab === "optical" ? "Optical reference" : "Uploaded original"}
-              className="max-h-[480px] rounded-xl object-contain shadow-lg"
+              className="max-h-[30rem] rounded-xl object-contain shadow-lg"
             />
           </div>
         )}
