@@ -48,7 +48,7 @@ app.use(morgan("dev"));
 app.get("/api/health", async (_req, res) => {
   let ml = "down";
   try {
-    const r = await fetch(`${ML_URL}/health`, { signal: AbortSignal.timeout(2500) });
+    const r = await fetch(`${ML_URL}/health`, { signal: AbortSignal.timeout(15000) });
     if (r.ok) {
       ml = await r.json();
     }

@@ -6,19 +6,28 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     libimage-exiftool-perl \
     && rm -rf /var/lib/apt/lists/*
 
+RUN useradd -m -u 1000 user
+
 WORKDIR /app
+
+ENV HOME=/home/user \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    TORCH_HOME=/tmp/torch \
+    PROJECT_ROOT=/app \
+    PORT=7860
 
 COPY webapp/ml_service/requirements.txt ./webapp/ml_service/requirements.txt
 
 RUN pip install --no-cache-dir torch torchvision --index-url https://download.pytorch.org/whl/cpu \
     && pip install --no-cache-dir -r webapp/ml_service/requirements.txt
 
-COPY scripts ./scripts
-COPY results ./results
-COPY webapp/ml_service ./webapp/ml_service
+COPY --chown=user:user scripts ./scripts
+COPY --chown=user:user results ./results
+COPY --chown=user:user webapp/ml_service ./webapp/ml_service
 
-ENV PROJECT_ROOT=/app
-ENV PORT=8000
-EXPOSE 8000
+RUN chown -R user:user /app
 
-CMD ["sh", "-c", "uvicorn main:app --app-dir webapp/ml_service --host 0.0.0.0 --port ${PORT:-8000}"]
+USER user
+EXPOSE 7860
+
+CMD ["sh", "-c", "uvicorn main:app --app-dir webapp/ml_service --host 0.0.0.0 --port ${PORT:-7860}"]

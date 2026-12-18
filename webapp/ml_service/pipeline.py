@@ -12,7 +12,10 @@ from pathlib import Path
 from typing import Any
 
 import cv2
-import flirimageextractor
+try:
+    import flirimageextractor
+except Exception:
+    flirimageextractor = None  # type: ignore[assignment]
 import flyr
 import joblib
 import numpy as np
@@ -96,7 +99,7 @@ class ModelBundle:
         self.loaded = True
 
 
-def _extract_embedded_rgb(flir_extractor: flirimageextractor.FlirImageExtractor | None, tmp_path: str) -> str | None:
+def _extract_embedded_rgb(flir_extractor: Any, tmp_path: str) -> str | None:
     if flir_extractor is not None:
         try:
             rgb = flir_extractor.get_rgb_np()
@@ -151,7 +154,7 @@ def load_temperature(
                 fh.write(file_bytes)
 
             # 1. Try flirimageextractor + exiftool (matches extract_temps_v2.py)
-            if exiftool_path:
+            if exiftool_path and flirimageextractor is not None:
                 try:
                     fir = flirimageextractor.FlirImageExtractor(exiftool_path=exiftool_path)
                     fir.process_image(tmp_path)
