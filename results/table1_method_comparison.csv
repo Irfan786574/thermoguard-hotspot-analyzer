@@ -1,0 +1,8 @@
+metric,Delta-T threshold,Otsu threshold
+images processed,895.0,895.0
+images with >=1 hotspot,469.0,331.0
+hotspots detected,820.0,498.0
+mean delta-T (C),14.0,18.39
+median delta-T (C),13.0,17.86
+mean SNR (dB),5.17,6.66
+mean local reference (C),19.11,12.27

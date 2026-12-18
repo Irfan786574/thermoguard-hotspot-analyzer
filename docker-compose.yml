@@ -1,0 +1,30 @@
+services:
+  ml:
+    build:
+      context: .
+      dockerfile: Dockerfile.ml
+    ports:
+      - "8000:8000"
+    restart: unless-stopped
+
+  api:
+    build:
+      context: ./webapp/server
+      dockerfile: Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      JWT_SECRET: ${JWT_SECRET:-change-this-to-a-long-random-secret}
+      ML_URL: http://ml:8000
+      CLIENT_ORIGIN: ${CLIENT_ORIGIN:-http://localhost:5173}
+      ALLOW_VERCEL_PREVIEWS: ${ALLOW_VERCEL_PREVIEWS:-false}
+      DB_PATH: /app/data/app.db
+    volumes:
+      - api_data:/app/data
+    depends_on:
+      - ml
+    restart: unless-stopped
+
+volumes:
+  api_data:

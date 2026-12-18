@@ -1,0 +1,14 @@
+{
+  "name": "thermal-hotspot-analyzer",
+  "private": true,
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "ml": "python -m uvicorn main:app --app-dir ml_service --host 127.0.0.1 --port 8000",
+    "api": "npm --prefix server run dev",
+    "web": "npm --prefix client run dev",
+    "dev": "concurrently -k -n ml,api,web -c magenta,cyan,green \"npm:ml\" \"npm:api\" \"npm:web\""
+  },
+  "devDependencies": {
+    "concurrently": "^9.1.2"
+  }
+}

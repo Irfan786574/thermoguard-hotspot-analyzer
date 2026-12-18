@@ -1,0 +1,14 @@
+.git
+node_modules
+webapp/client
+webapp/server
+data
+output
+results.zip
+results_v6_final
+results_v7_final
+results_v8_final
+results/label_sheets_all/*.png
+*.env
+__pycache__
+*.pyc

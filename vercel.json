@@ -1,0 +1,9 @@
+{
+  "installCommand": "npm --prefix webapp/client install",
+  "buildCommand": "npm --prefix webapp/client run build",
+  "outputDirectory": "webapp/client/dist",
+  "framework": null,
+  "rewrites": [
+    { "source": "/(.*)", "destination": "/index.html" }
+  ]
+}

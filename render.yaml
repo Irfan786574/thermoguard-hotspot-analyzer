@@ -1,0 +1,37 @@
+services:
+  - type: web
+    name: thermoguard-ml
+    runtime: docker
+    dockerfilePath: ./Dockerfile.ml
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /health
+    envVars:
+      - key: PROJECT_ROOT
+        value: /app
+
+  - type: web
+    name: thermoguard-api
+    runtime: docker
+    dockerfilePath: ./webapp/server/Dockerfile
+    dockerContext: ./webapp/server
+    plan: starter
+    healthCheckPath: /api/health
+    envVars:
+      - key: JWT_SECRET
+        generateValue: true
+      - key: ML_URL
+        fromService:
+          type: web
+          name: thermoguard-ml
+          property: hostport
+      - key: CLIENT_ORIGIN
+        value: https://your-app.vercel.app
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "true"
+      - key: DB_PATH
+        value: /app/data/app.db
+    disk:
+      name: api-data
+      mountPath: /app/data
+      sizeGB: 1

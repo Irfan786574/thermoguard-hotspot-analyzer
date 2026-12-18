@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Build outputs
+webapp/client/dist/
+dist/
+
+# Environment & secrets (keep .env.example)
+.env
+*.env
+!.env.example
+
+# Local databases
+webapp/server/data/
+*.db
+*.db-wal
+*.db-shm
+
+# Large raw datasets, caches & intermediate archives
+/data/
+/output/
+/results.zip
+/results_v6_final/
+/results_v7_final/
+/results_v8_final/
+/results/label_sheets_all/*.png
+
+# OS / Editor
+.DS_Store
+Thumbs.db
