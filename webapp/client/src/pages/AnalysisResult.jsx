@@ -29,6 +29,7 @@ export default function AnalysisResult() {
   const [colormap, setColormap] = useState("inferno");
   const [selectedId, setSelectedId] = useState(null);
   const [hoveredId, setHoveredId] = useState(null);
+  const [threshold, setThreshold] = useState(0.5);
 
   useEffect(() => {
     let active = true;
@@ -75,6 +76,11 @@ export default function AnalysisResult() {
   const result = analysis.result;
   const v = result.verdicts;
   const hotspots = result.hotspots || [];
+  const rfFaultsLive = hotspots.filter((h) => h.rf_prob >= threshold).length;
+  const cnnFaultsLive = hotspots.filter((h) => h.cnn_prob >= threshold).length;
+  const rfStatusLive = hotspots.length && v.random_forest.max_prob >= threshold ? "FAULT" : "OK";
+  const cnnStatusLive = hotspots.length && v.resnet18.max_prob >= threshold ? "FAULT" : "OK";
+  const agreeLive = rfStatusLive === cnnStatusLive;
   const selectedHotspot = hotspots.find((h) => h.id === selectedId) || null;
   const createdStr = new Date(
     analysis.created_at + (analysis.created_at.endsWith("Z") ? "" : "Z")
@@ -158,21 +164,55 @@ export default function AnalysisResult() {
         <VerdictCard
           title="Random Forest"
           subtitle="13 geometric & thermal hotspot features"
-          status={v.random_forest.status}
+          status={rfStatusLive}
           maxProb={v.random_forest.max_prob}
-          nFault={v.random_forest.n_fault}
+          nFault={rfFaultsLive}
           totalHotspots={result.n_hotspots}
           accent="orange"
         />
         <VerdictCard
           title="ResNet18 (Transfer Learning)"
           subtitle="112px inferno crop convolutional classifier"
-          status={v.resnet18.status}
+          status={cnnStatusLive}
           maxProb={v.resnet18.max_prob}
-          nFault={v.resnet18.n_fault}
+          nFault={cnnFaultsLive}
           totalHotspots={result.n_hotspots}
           accent="indigo"
         />
+      </div>
+
+      {/* Decision Threshold Slider */}
+      <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-slate-200 bg-white px-5 py-3 text-xs shadow-xs dark:border-slate-800 dark:bg-slate-900">
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor="threshold-slider" className="font-semibold text-slate-700 dark:text-slate-200">
+            Decision Threshold:
+          </label>
+          <input
+            id="threshold-slider"
+            type="range"
+            min="0.05"
+            max="0.95"
+            step="0.05"
+            value={threshold}
+            onChange={(e) => setThreshold(Number(e.target.value))}
+            className="w-40 accent-orange-500"
+          />
+          <span className="rounded-lg bg-slate-100 px-2 py-0.5 font-bold tabular-nums text-slate-800 dark:bg-slate-800 dark:text-white">
+            {threshold.toFixed(2)} ({(threshold * 100).toFixed(0)}%)
+          </span>
+          {threshold !== 0.5 && (
+            <button
+              type="button"
+              onClick={() => setThreshold(0.5)}
+              className="text-[0.6875rem] font-semibold text-orange-600 hover:underline dark:text-orange-400"
+            >
+              Reset (0.50)
+            </button>
+          )}
+        </div>
+        <span className="text-[0.6875rem] text-slate-500 dark:text-slate-400">
+          Lower threshold catches more faults (higher recall); higher threshold reduces false alarms.
+        </span>
       </div>
 
       {/* Rule Baseline & Agreement Strip */}
@@ -189,13 +229,13 @@ export default function AnalysisResult() {
         </div>
 
         <div className="inline-flex items-center gap-1.5 font-semibold">
-          {v.agreement ? (
+          {agreeLive ? (
             <span className="inline-flex items-center gap-1.5 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="h-4 w-4" /> Random Forest & ResNet18 Agree ({v.random_forest.status})
+              <CheckCircle2 className="h-4 w-4" /> Random Forest & ResNet18 Agree ({rfStatusLive})
             </span>
           ) : (
             <span className="inline-flex items-center gap-1.5 text-amber-600 dark:text-amber-400">
-              <AlertTriangle className="h-4 w-4" /> Models Disagree (RF: {v.random_forest.status} vs ResNet18: {v.resnet18.status})
+              <AlertTriangle className="h-4 w-4" /> Models Disagree (RF: {rfStatusLive} vs ResNet18: {cnnStatusLive})
             </span>
           )}
         </div>
@@ -215,7 +255,7 @@ export default function AnalysisResult() {
           />
         </div>
         <div className="lg:col-span-4">
-          <HotspotDetail hotspot={selectedHotspot} />
+          <HotspotDetail hotspot={selectedHotspot} threshold={threshold} />
         </div>
       </div>
 
@@ -226,6 +266,7 @@ export default function AnalysisResult() {
         hoveredId={hoveredId}
         onSelectId={setSelectedId}
         onHoverId={setHoveredId}
+        threshold={threshold}
       />
     </div>
   );

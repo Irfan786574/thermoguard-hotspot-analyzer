@@ -31,6 +31,9 @@ if str(SCRIPTS_DIR) not in sys.path:
 
 import detect as D  # noqa: E402
 import extract_temps_v2 as E  # noqa: E402
+import extract_visible as EV  # noqa: E402
+import features_rgb as FRGB  # noqa: E402
+import flir_rgb as FLIRRGB  # noqa: E402
 import predict as P  # noqa: E402
 
 RF_MODEL_PATH = ROOT / "results" / "model" / "rf_model.joblib"
@@ -156,25 +159,54 @@ class ModelBundle:
         self.loaded = True
 
 
-def _extract_embedded_rgb(flir_extractor: Any, tmp_path: str) -> str | None:
-    if flir_extractor is not None:
+def _encode_jpeg_b64(bgr: np.ndarray, quality: int = 88) -> str:
+    ok, buf = cv2.imencode(".jpg", bgr, [int(cv2.IMWRITE_JPEG_QUALITY), quality])
+    if not ok:
+        raise RuntimeError("Failed to encode JPEG image")
+    return "data:image/jpeg;base64," + base64.b64encode(buf.tobytes()).decode("ascii")
+
+
+def _extract_embedded_rgb(
+    flir_extractor: Any,
+    tmp_path: str,
+    exiftool_path: str | None,
+    thermal_shape: tuple[int, int],
+) -> np.ndarray | None:
+    raw_bgr: np.ndarray | None = None
+    # 1. Try teammate's direct exiftool -b -EmbeddedImage reader
+    if exiftool_path:
+        try:
+            raw_bgr = FLIRRGB.get_rgb(tmp_path, exiftool=exiftool_path)
+        except Exception:
+            raw_bgr = None
+    # 2. Try flirimageextractor embedded RGB
+    if (raw_bgr is None or raw_bgr.size == 0) and flir_extractor is not None:
         try:
             rgb = flir_extractor.get_rgb_np()
             if rgb is not None and rgb.size > 0:
-                return _pil_to_jpeg_b64(Image.fromarray(rgb.astype(np.uint8)))
+                raw_bgr = cv2.cvtColor(rgb.astype(np.uint8), cv2.COLOR_RGB2BGR)
         except Exception:
-            pass
-    try:
-        unpacked = flyr.unpack(tmp_path)
-        optical = getattr(unpacked, "optical", None)
-        if optical is not None:
-            if isinstance(optical, Image.Image):
-                return _pil_to_jpeg_b64(optical)
-            if isinstance(optical, np.ndarray) and optical.size > 0:
-                return _pil_to_jpeg_b64(Image.fromarray(optical.astype(np.uint8)))
-    except Exception:
-        pass
-    return None
+            raw_bgr = None
+    # 3. Try pure-Python flyr embedded optical photo
+    if raw_bgr is None or raw_bgr.size == 0:
+        try:
+            unpacked = flyr.unpack(tmp_path)
+            optical = getattr(unpacked, "optical", None)
+            if optical is not None:
+                if isinstance(optical, Image.Image):
+                    raw_bgr = cv2.cvtColor(np.asarray(optical.convert("RGB"), dtype=np.uint8), cv2.COLOR_RGB2BGR)
+                elif isinstance(optical, np.ndarray) and optical.size > 0:
+                    raw_bgr = cv2.cvtColor(optical.astype(np.uint8), cv2.COLOR_RGB2BGR)
+        except Exception:
+            raw_bgr = None
+
+    if raw_bgr is None or raw_bgr.size == 0:
+        return None
+
+    bgr = EV.match_orientation(raw_bgr, thermal_shape)
+    bgr = EV.crop_to_thermal_fov(bgr, thermal_shape, 0.8, 0.0, 0.0)
+    bgr = cv2.resize(bgr, (thermal_shape[1] * 4, thermal_shape[0] * 4), interpolation=cv2.INTER_CUBIC)
+    return bgr
 
 
 def load_temperature(
@@ -218,7 +250,7 @@ def load_temperature(
                     t_raw = fir.get_thermal_np()
                     t_raw = E.fix_orientation(t_raw, exif_orient, jpg_size)
                     t_raw = np.ascontiguousarray(t_raw).astype(np.float32)
-                    embedded_optical = _extract_embedded_rgb(fir, tmp_path)
+                    embedded_bgr = _extract_embedded_rgb(fir, tmp_path, exiftool_path, t_raw.shape)
                     return t_raw, "radiometric", {
                         "reader": "flirimageextractor",
                         "fallback_reason": None,
@@ -226,7 +258,7 @@ def load_temperature(
                         "thermal_like": True,
                         "warnings": warnings_list,
                         "original_preview": original_preview,
-                        "embedded_optical": embedded_optical,
+                        "embedded_optical_bgr": embedded_bgr,
                     }
                 except Exception as exc:
                     fallback_reason = f"flirimageextractor failed: {exc}"
@@ -239,7 +271,7 @@ def load_temperature(
                 t_raw = unpacked.celsius
                 t_raw = E.fix_orientation(t_raw, exif_orient, jpg_size)
                 t_raw = np.ascontiguousarray(t_raw).astype(np.float32)
-                embedded_optical = _extract_embedded_rgb(None, tmp_path)
+                embedded_bgr = _extract_embedded_rgb(None, tmp_path, exiftool_path, t_raw.shape)
                 return t_raw, "radiometric", {
                     "reader": "flyr",
                     "fallback_reason": fallback_reason,
@@ -247,7 +279,7 @@ def load_temperature(
                     "thermal_like": True,
                     "warnings": warnings_list,
                     "original_preview": original_preview,
-                    "embedded_optical": embedded_optical,
+                    "embedded_optical_bgr": embedded_bgr,
                 }
             except Exception as exc:
                 flyr_err = f"flyr failed: {exc}"
@@ -290,7 +322,7 @@ def load_temperature(
         "thermal_like": pal_info["thermal_like"],
         "warnings": warnings_list,
         "original_preview": original_preview,
-        "embedded_optical": None,
+        "embedded_optical_bgr": None,
         "estimated_range": [used_tmin, used_tmax],
     }
 
@@ -337,6 +369,37 @@ def analyze_image(
     ref = D.reference(t)
     H, W = t.shape
 
+    # Prepare aligned visible-light (RGB) BGR image for overlay & reflection features
+    aligned_bgr: np.ndarray | None = None
+    optical_b64: str | None = None
+    optical_aligned = False
+    overlay_b64: str | None = None
+
+    if optical_bytes:
+        try:
+            opt_im = ImageOps.exif_transpose(Image.open(io.BytesIO(optical_bytes))).convert("RGB")
+            opt_w, opt_h = opt_im.size
+            opt_aspect = opt_w / max(opt_h, 1)
+            th_aspect = W / max(H, 1)
+            optical_aligned = abs(opt_aspect - th_aspect) / max(th_aspect, 1e-6) <= 0.10
+            optical_b64 = _pil_to_jpeg_b64(opt_im)
+            opt_bgr = cv2.cvtColor(np.asarray(opt_im, dtype=np.uint8), cv2.COLOR_RGB2BGR)
+            resized_bgr = cv2.resize(opt_bgr, (W * 4, H * 4), interpolation=cv2.INTER_CUBIC)
+            overlay_b64 = _encode_jpeg_b64(EV.overlay(t, resized_bgr))
+            if optical_aligned:
+                aligned_bgr = resized_bgr
+        except Exception:
+            pass
+
+    if optical_b64 is None and info.get("embedded_optical_bgr") is not None:
+        emb_bgr = info["embedded_optical_bgr"]
+        if emb_bgr.shape[0] != H * 4 or emb_bgr.shape[1] != W * 4:
+            emb_bgr = cv2.resize(emb_bgr, (W * 4, H * 4), interpolation=cv2.INTER_CUBIC)
+        aligned_bgr = emb_bgr
+        optical_aligned = True
+        optical_b64 = _encode_jpeg_b64(emb_bgr)
+        overlay_b64 = _encode_jpeg_b64(EV.overlay(t, emb_bgr))
+
     # CNN crops MUST come from raw array (matches train_cnn.py which loads raw cache)
     hotspots_raw = [h for _, h in out]
     if hotspots_raw:
@@ -356,6 +419,19 @@ def analyze_image(
     items: list[dict[str, Any]] = []
     for (p_rf, h), p_cnn, crop_rgb in zip(out, cnn_probs, crops):
         crop_big = cv2.resize(crop_rgb, (224, 224), interpolation=cv2.INTER_NEAREST)
+        vis_feats = None
+        if aligned_bgr is not None:
+            vf = FRGB.feats(aligned_bgr, (H, W), h)
+            vis_feats = {
+                "v_ok": int(vf[0]),
+                "v_bright": round(float(vf[1]), 3),
+                "v_spec": round(float(vf[2]), 4),
+                "v_spec_ctx": round(float(vf[3]), 4),
+                "v_tex": round(float(vf[4]), 2),
+                "v_edge": round(float(vf[5]), 4),
+                "v_sat": round(float(vf[6]), 3),
+                "reflection_risk": bool(vf[0] == 1 and (vf[2] >= 0.08 or vf[3] >= 0.15)),
+            }
         items.append(
             {
                 "id": 0,
@@ -379,6 +455,7 @@ def analyze_image(
                 "rf_label": "fault" if p_rf >= 0.5 else "harmless",
                 "cnn_label": "fault" if p_cnn >= 0.5 else "harmless",
                 "crop_png": _encode_png_b64(crop_big, is_bgr=False),
+                "visible_features": vis_feats,
             }
         )
 
@@ -396,17 +473,6 @@ def analyze_image(
     sev_rank = {"NONE": 0, "OK": 1, "MINOR": 2, "MODERATE": 3, "CRITICAL": 4}
     worst_sev = max((x["severity"] for x in items), key=lambda s: sev_rank.get(s, 0), default="NONE")
     rule_status = "FAULT" if items and max_dt >= 10.0 else "OK"
-
-    optical_png = None
-    if optical_bytes:
-        try:
-            opt_im = Image.open(io.BytesIO(optical_bytes))
-            opt_im.load()
-            optical_png = _pil_to_jpeg_b64(opt_im)
-        except Exception:
-            optical_png = info.get("embedded_optical")
-    else:
-        optical_png = info.get("embedded_optical")
 
     valid = t[t > D.MIN_VALID_TEMP]
     img_min = float(valid.min()) if valid.size else float(t.min())
@@ -448,7 +514,9 @@ def analyze_image(
         "images": {
             "thermal_png": thermal_png,
             "original_preview": info["original_preview"],
-            "optical_png": optical_png,
+            "optical_png": optical_b64,
+            "overlay_png": overlay_b64,
+            "optical_aligned": optical_aligned,
         },
         "temps": {
             "width": int(W),

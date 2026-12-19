@@ -95,25 +95,40 @@ export default function ThermalViewer({
               Optical Photo
             </button>
           )}
+          {images.overlay_png && (
+            <button
+              type="button"
+              onClick={() => setTab("overlay")}
+              className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                tab === "overlay"
+                  ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                  : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
+              }`}
+            >
+              50/50 Overlay
+            </button>
+          )}
         </div>
 
-        {tab === "thermal" && (
+        {(tab === "thermal" || tab === "overlay" || (tab === "optical" && images.optical_aligned)) && (
           <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700">
-              <Layers className="h-3.5 w-3.5 text-slate-400" />
-              <select
-                value={colormap}
-                onChange={(e) => onColormapChange(e.target.value)}
-                aria-label="Colormap"
-                className="bg-transparent font-medium text-slate-700 outline-none dark:text-slate-200"
-              >
-                {COLORMAP_OPTIONS.map((opt) => (
-                  <option key={opt.id} value={opt.id} className="dark:bg-slate-900">
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </div>
+            {tab === "thermal" && (
+              <div className="flex items-center gap-1.5 rounded-xl border border-slate-200 px-2.5 py-1 text-xs dark:border-slate-700">
+                <Layers className="h-3.5 w-3.5 text-slate-400" />
+                <select
+                  value={colormap}
+                  onChange={(e) => onColormapChange(e.target.value)}
+                  aria-label="Colormap"
+                  className="bg-transparent font-medium text-slate-700 outline-none dark:text-slate-200"
+                >
+                  {COLORMAP_OPTIONS.map((opt) => (
+                    <option key={opt.id} value={opt.id} className="dark:bg-slate-900">
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
 
             <button
               type="button"
@@ -165,7 +180,7 @@ export default function ThermalViewer({
 
       {/* Viewer Canvas */}
       <div className="overflow-auto bg-slate-950/95 p-4">
-        {tab === "thermal" && temps ? (
+        {(tab === "thermal" || tab === "overlay" || (tab === "optical" && images.optical_aligned)) && temps ? (
           <div className="flex justify-center">
             <div
               className={`relative select-none overflow-hidden rounded-xl shadow-lg ${
@@ -178,10 +193,18 @@ export default function ThermalViewer({
                 onHoverId(null);
               }}
             >
-              <canvas
-                ref={canvasRef}
-                className="block h-auto w-full rounded-xl [image-rendering:pixelated]"
-              />
+              {tab === "thermal" ? (
+                <canvas
+                  ref={canvasRef}
+                  className="block h-auto w-full rounded-xl [image-rendering:pixelated]"
+                />
+              ) : (
+                <img
+                  src={tab === "overlay" ? images.overlay_png : images.optical_png}
+                  alt={tab === "overlay" ? "50/50 thermal-optical overlay" : "Aligned optical photo"}
+                  className="block h-auto w-full rounded-xl object-cover"
+                />
+              )}
 
               {showBoxes && (
                 <svg

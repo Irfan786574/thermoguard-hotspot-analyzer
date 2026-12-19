@@ -79,6 +79,7 @@ export default function Dashboard() {
   const [stats, setStats] = useState(null);
   const [health, setHealth] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [sweepModel, setSweepModel] = useState("ResNet18");
 
   const loadAll = async () => {
     setLoading(true);
@@ -164,6 +165,46 @@ export default function Dashboard() {
     }
     return steps;
   })();
+
+  // Combine Precision-Recall curves onto common recall grid (0.00..1.00)
+  const prData = (() => {
+    const rfPts = metrics?.pr?.random_forest || [];
+    const cnnPts = metrics?.pr?.resnet18 || [];
+    if (!rfPts.length && !cnnPts.length) return [];
+    const interp = (pts, rec) => {
+      if (!pts.length) return 0;
+      let prev = pts[0];
+      for (const pt of pts) {
+        if (pt.recall >= rec) {
+          const span = pt.recall - prev.recall;
+          if (span <= 0) return pt.precision;
+          const t = (rec - prev.recall) / span;
+          return Number((prev.precision + t * (pt.precision - prev.precision)).toFixed(3));
+        }
+        prev = pt;
+      }
+      return pts[pts.length - 1].precision;
+    };
+    const steps = [];
+    for (let i = 0; i <= 25; i++) {
+      const recall = Number((i / 25).toFixed(2));
+      steps.push({
+        recall,
+        RandomForest: interp(rfPts, recall),
+        ResNet18: interp(cnnPts, recall),
+      });
+    }
+    return steps;
+  })();
+
+  const sweepData = (metrics?.threshold_sweep || [])
+    .filter((r) => r.model === sweepModel)
+    .map((r) => ({
+      threshold: r.threshold,
+      Precision: Number(r.precision),
+      Recall: Number(r.recall),
+      F1: Number(r.f1),
+    }));
 
   const mlUp = health?.ml && health.ml !== "down" && health.ml.models_loaded;
 
@@ -300,6 +341,87 @@ export default function Dashboard() {
                 <Line type="monotone" dataKey="RandomForest" stroke="#f97316" strokeWidth={2.5} dot={false} />
                 <Line type="monotone" dataKey="ResNet18" stroke="#6366f1" strokeWidth={2.5} dot={false} />
                 <Line type="linear" dataKey="Baseline" stroke="#94a3b8" strokeDasharray="5 5" dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+      </div>
+
+      {/* PR Curves + Decision Threshold Sweep */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+            Precision-Recall (PR) Curves
+          </h2>
+          <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+            Average Precision (AP) — RF: {metrics?.ap?.random_forest ?? "—"} · ResNet18:{" "}
+            {metrics?.ap?.resnet18 ?? "—"} · Rule: {metrics?.ap?.rule ?? "—"}
+          </p>
+          <div className="mt-4 h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={prData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
+                <XAxis dataKey="recall" tick={{ fontSize: "0.7rem" }} label={{ value: "Recall", position: "insideBottom", offset: -2, fontSize: "0.7rem" }} />
+                <YAxis domain={[0, 1]} tick={{ fontSize: "0.7rem" }} label={{ value: "Precision", angle: -90, position: "insideLeft", fontSize: "0.7rem" }} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: "0.75rem",
+                    border: "1px solid rgba(148,163,184,0.3)",
+                    fontSize: "0.75rem",
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: "0.75rem" }} />
+                <Line type="monotone" dataKey="RandomForest" stroke="#f97316" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="ResNet18" stroke="#6366f1" strokeWidth={2.5} dot={false} />
+              </LineChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+
+        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-xs dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-wrap items-start justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-bold text-slate-900 dark:text-white">
+                Decision Threshold Sweep (0.05 – 0.95)
+              </h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Precision, recall, and F1 tradeoff across decision cutoffs
+              </p>
+            </div>
+            <div className="flex items-center gap-1 rounded-xl bg-slate-100 p-1 text-[0.6875rem] dark:bg-slate-800">
+              {["RandomForest", "ResNet18"].map((name) => (
+                <button
+                  key={name}
+                  type="button"
+                  onClick={() => setSweepModel(name)}
+                  className={`rounded-lg px-2.5 py-1 font-semibold transition ${
+                    sweepModel === name
+                      ? "bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white"
+                      : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-white"
+                  }`}
+                >
+                  {name === "RandomForest" ? "RF" : "ResNet18"}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-4 h-72">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={sweepData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#94a3b8" strokeOpacity={0.2} />
+                <XAxis dataKey="threshold" tick={{ fontSize: "0.7rem" }} label={{ value: "Threshold", position: "insideBottom", offset: -2, fontSize: "0.7rem" }} />
+                <YAxis domain={[0, 1]} tick={{ fontSize: "0.7rem" }} />
+                <Tooltip
+                  contentStyle={{
+                    borderRadius: "0.75rem",
+                    border: "1px solid rgba(148,163,184,0.3)",
+                    fontSize: "0.75rem",
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: "0.75rem" }} />
+                <Line type="monotone" dataKey="Precision" stroke="#f97316" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="Recall" stroke="#6366f1" strokeWidth={2.5} dot={false} />
+                <Line type="monotone" dataKey="F1" stroke="#10b981" strokeWidth={2.5} dot={false} />
               </LineChart>
             </ResponsiveContainer>
           </div>

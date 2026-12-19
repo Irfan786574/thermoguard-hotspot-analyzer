@@ -8,6 +8,7 @@ export default function HotspotTable({
   hoveredId,
   onSelectId,
   onHoverId,
+  threshold = 0.5,
 }) {
   const [sortBy, setSortBy] = useState("max_prob"); // max_prob | dt | rf_prob | cnn_prob
   const [desc, setDesc] = useState(true);
@@ -130,7 +131,7 @@ export default function HotspotTable({
                   <td className="px-4 py-3 tabular-nums">
                     <span
                       className={`font-semibold ${
-                        h.rf_prob >= 0.5
+                        h.rf_prob >= threshold
                           ? "text-red-600 dark:text-red-400"
                           : "text-emerald-600 dark:text-emerald-400"
                       }`}
@@ -138,13 +139,13 @@ export default function HotspotTable({
                       {(h.rf_prob * 100).toFixed(1)}%
                     </span>
                     <span className="ml-1.5 text-[0.6875rem] uppercase text-slate-400">
-                      {h.rf_label}
+                      {h.rf_prob >= threshold ? "fault" : "harmless"}
                     </span>
                   </td>
                   <td className="px-4 py-3 tabular-nums">
                     <span
                       className={`font-semibold ${
-                        h.cnn_prob >= 0.5
+                        h.cnn_prob >= threshold
                           ? "text-red-600 dark:text-red-400"
                           : "text-emerald-600 dark:text-emerald-400"
                       }`}
@@ -152,7 +153,7 @@ export default function HotspotTable({
                       {(h.cnn_prob * 100).toFixed(1)}%
                     </span>
                     <span className="ml-1.5 text-[0.6875rem] uppercase text-slate-400">
-                      {h.cnn_label}
+                      {h.cnn_prob >= threshold ? "fault" : "harmless"}
                     </span>
                   </td>
                 </tr>

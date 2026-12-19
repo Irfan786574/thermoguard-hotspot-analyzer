@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from dotenv import load_dotenv
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
-from sklearn.metrics import confusion_matrix, roc_curve
+from sklearn.metrics import average_precision_score, confusion_matrix, precision_recall_curve, roc_curve
 
 load_dotenv(Path(__file__).resolve().parent / ".env")
 
@@ -47,6 +47,18 @@ def _downsample_roc(y_true: np.ndarray, scores: np.ndarray, max_pts: int = 100) 
     return [{"fpr": round(float(f), 4), "tpr": round(float(t), 4)} for f, t in zip(fpr, tpr)]
 
 
+def _downsample_pr(y_true: np.ndarray, scores: np.ndarray, max_pts: int = 100) -> list[dict[str, float]]:
+    precision, recall, _ = precision_recall_curve(y_true, scores)
+    order = np.argsort(recall)
+    recall = recall[order]
+    precision = precision[order]
+    if len(recall) > max_pts:
+        idx = np.linspace(0, len(recall) - 1, max_pts, dtype=int)
+        recall = recall[idx]
+        precision = precision[idx]
+    return [{"recall": round(float(r), 4), "precision": round(float(p), 4)} for r, p in zip(recall, precision)]
+
+
 def _build_metrics() -> dict[str, Any]:
     res_dir = ROOT / "results"
     cnn_comp = pd.read_csv(res_dir / "cnn" / "cnn_comparison.csv")
@@ -69,6 +81,17 @@ def _build_metrics() -> dict[str, Any]:
         "random_forest": _downsample_roc(y, p_rf),
         "resnet18": _downsample_roc(y, p_cnn),
     }
+    pr = {
+        "random_forest": _downsample_pr(y, p_rf),
+        "resnet18": _downsample_pr(y, p_cnn),
+    }
+    ap = {
+        "rule": round(float(average_precision_score(y, dt_vals)), 3),
+        "random_forest": round(float(average_precision_score(y, p_rf)), 3),
+        "resnet18": round(float(average_precision_score(y, p_cnn)), 3),
+    }
+    sweep_path = res_dir / "table7_threshold_sweep.csv"
+    threshold_sweep = _clean_records(pd.read_csv(sweep_path)) if sweep_path.is_file() else []
 
     table1 = _clean_records(pd.read_csv(res_dir / "table1_method_comparison.csv"))
     table2 = _clean_records(pd.read_csv(res_dir / "table2_class_stats.csv"))
@@ -87,6 +110,9 @@ def _build_metrics() -> dict[str, Any]:
         "model_comparison": _clean_records(model_comp),
         "confusion": confusion,
         "roc": roc,
+        "pr": pr,
+        "ap": ap,
+        "threshold_sweep": threshold_sweep,
         "table1": table1,
         "table2": table2,
         "table4": table4,

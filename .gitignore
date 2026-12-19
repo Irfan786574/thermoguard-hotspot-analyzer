@@ -23,6 +23,8 @@ webapp/server/data/
 # Large raw datasets, caches & intermediate archives
 /data/
 /output/
+/camera_inbox/
+/results/*.mp4
 /results.zip
 /results_v6_final/
 /results_v7_final/
